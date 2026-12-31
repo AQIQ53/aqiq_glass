@@ -4,6 +4,7 @@ All the arithmetic lives here. The form calls `calculate` for a live result, and
 code again, so imports, the API and the desk all give the same quantity and price.
 
 	area per piece = height x width, in the row's area unit
+	perimeter      = 2 x (height + width)
 	qty            = area per piece x PCs
 	price          = base glass rate + components, per area unit
 """
@@ -21,6 +22,10 @@ AREA_IN_SQM = {SQM: 1.0, SQFT: 0.09290304}
 LENGTH_IN_M = {"mm": 0.001, "cm": 0.01, "m": 1.0, "inch": 0.0254, "ft": 0.3048}
 PER_AREA = "Per Area"
 PER_PIECE = "Per Piece"
+PER_PERIMETER = "Per Perimeter"
+# Perimeter rates are per meter beside Square Meter and per foot beside Square Foot
+PERIMETER_IN_M = {"Meter": 1.0, "Foot": 0.3048}
+PERIMETER_UNIT = {SQM: "Meter", SQFT: "Foot"}
 
 # Links back to the row that this row was made from. Its agreed base rate is not looked up again.
 SOURCE_FIELDS = {
@@ -36,6 +41,7 @@ GLASS_FIELDS = (
 	"glass_pcs",
 	"glass_dimension_unit",
 	"glass_area_per_piece",
+	"glass_perimeter_per_piece",
 	"glass_build_up",
 	"glass_base_rate",
 	"glass_component_rate",
@@ -210,7 +216,10 @@ def set_area_unit(row, item, settings, use_default):
 
 def set_quantity(doc, row):
 	unit = LENGTH_IN_M[row.glass_dimension_unit]
-	area = flt(row.get("glass_height")) * unit * flt(row.get("glass_width")) * unit / AREA_IN_SQM[row.uom]
+	height, width = flt(row.get("glass_height")) * unit, flt(row.get("glass_width")) * unit
+	area = height * width / AREA_IN_SQM[row.uom]
+	perimeter = 2 * (height + width) / PERIMETER_IN_M[PERIMETER_UNIT[row.uom]]
+	row.glass_perimeter_per_piece = flt(perimeter, get_precision(doc, row, "glass_perimeter_per_piece"))
 	# Rounded per piece, so that part deliveries always add up to the ordered qty
 	row.glass_area_per_piece = flt(area, get_precision(doc, row, "qty"))
 
@@ -247,30 +256,37 @@ def set_base_rate(doc, row, item):
 
 
 def set_price(doc, row, components):
-	key = make_key(
+	inputs = [
 		row.item_code,
 		row.uom,
 		doc.get("currency"),
 		row.glass_area_per_piece,
 		flt(row.glass_base_rate),
 		[(c["charge_basis"], c["qty"], c["rate"]) for c in components],
-	)
+	]
+	# Only added when used, so that rows priced before perimeter charges existed keep their key
+	if any(c["charge_basis"] == PER_PERIMETER for c in components):
+		inputs.append(row.glass_perimeter_per_piece)
+	key = make_key(*inputs)
 	# Nothing that sets the price has changed, so an exchange rate update leaves it alone
 	if key != row.get("glass_price_key"):
 		precision = get_precision(doc, row, "price_list_rate")
-		company_rate = sum(component_rate(c, row.glass_area_per_piece) for c in components)
+		company_rate = sum(component_rate(c, row) for c in components)
 		row.glass_component_rate = flt(company_rate / (flt(doc.get("conversion_rate")) or 1), precision)
 		row.glass_computed_rate = flt(row.glass_base_rate + row.glass_component_rate, precision)
 		row.glass_price_key = key
 	row.price_list_rate = flt(row.glass_computed_rate)
 
 
-def component_rate(component, area_per_piece):
+def component_rate(component, row):
 	"""Charge of a component per area unit, in company currency."""
 	charge = flt(component["qty"]) * flt(component["rate"])
-	if component["charge_basis"] == PER_PIECE:
-		return charge / flt(area_per_piece) if flt(area_per_piece) else 0
-	return charge
+	if component["charge_basis"] == PER_AREA:
+		return charge
+	if component["charge_basis"] == PER_PERIMETER:
+		charge *= flt(row.glass_perimeter_per_piece)
+	# Charged on every piece: divided by the area here, it is multiplied back by area x PCs in the qty
+	return charge / flt(row.glass_area_per_piece) if flt(row.glass_area_per_piece) else 0
 
 
 def get_selling_rate(row):
@@ -308,7 +324,7 @@ def get_component_values(name):
 		"charge_basis": doc.charge_basis,
 		"qty": 1.0,
 		"rate": flt(doc.rate),
-		"unit": doc.rate_unit if doc.charge_basis == PER_AREA else None,
+		"unit": doc.rate_unit if doc.rate_unit in get_rate_units(doc.charge_basis) else None,
 	}
 
 
@@ -323,8 +339,12 @@ def parse_components(value):
 		basis = d.get("charge_basis") or PER_AREA
 		if not description:
 			frappe.throw(_("Enter a description for every glass component."))
-		if basis not in (PER_AREA, PER_PIECE):
-			frappe.throw(_("{0}: charge must be Per Area or Per Piece.").format(frappe.bold(description)))
+		if basis not in (PER_AREA, PER_PERIMETER, PER_PIECE):
+			frappe.throw(
+				_("{0}: charge must be Per Area, Per Perimeter or Per Piece.").format(
+					frappe.bold(description)
+				)
+			)
 		if flt(d.get("qty")) <= 0 or flt(d.get("rate")) < 0:
 			frappe.throw(
 				_("{0}: qty must be above zero and the rate cannot be negative.").format(
@@ -338,16 +358,18 @@ def parse_components(value):
 				"charge_basis": basis,
 				"qty": flt(d.get("qty")),
 				"rate": flt(d.get("rate")),
-				"unit": d.get("unit") if basis == PER_AREA and d.get("unit") in AREA_IN_SQM else None,
+				"unit": d.get("unit") if d.get("unit") in get_rate_units(basis) else None,
 			}
 		)
 	return components
 
 
 def convert_component(component, uom):
-	if component["charge_basis"] == PER_AREA:
-		component["rate"] = convert_rate(component["rate"], component["unit"] or uom, uom)
-		component["unit"] = uom
+	units = get_rate_units(component["charge_basis"])
+	if units:
+		target = PERIMETER_UNIT[uom] if component["charge_basis"] == PER_PERIMETER else uom
+		component["rate"] = convert_rate(component["rate"], component["unit"] or target, target, units)
+		component["unit"] = target
 
 
 def describe(row, components):
@@ -373,11 +395,15 @@ def area_factor(from_uom, to_uom):
 	return 1.0 if from_uom == to_uom else flt(AREA_IN_SQM[from_uom] / AREA_IN_SQM[to_uom], 9)
 
 
-def convert_rate(rate, from_uom, to_uom):
+def get_rate_units(charge_basis):
+	return {PER_AREA: AREA_IN_SQM, PER_PERIMETER: PERIMETER_IN_M}.get(charge_basis, {})
+
+
+def convert_rate(rate, from_uom, to_uom, units=AREA_IN_SQM):
 	"""A rate per from_uom, expressed per to_uom."""
 	if from_uom == to_uom:
 		return flt(rate)
-	return flt(flt(rate) * AREA_IN_SQM[to_uom] / AREA_IN_SQM[from_uom], 6)
+	return flt(flt(rate) * units[to_uom] / units[from_uom], 6)
 
 
 def make_key(*values):

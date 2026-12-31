@@ -19,6 +19,8 @@
 	const AREA_LABEL = { "Square Meter": __("Square Meter"), "Square Foot": __("Square Foot") };
 	// This file is loaded once for each of the four forms
 	const bound = (window.aqiq_glass_bound = window.aqiq_glass_bound || new Set());
+	const PERIMETER_UNIT = { "Square Meter": "Meter", "Square Foot": "Foot" };
+	const LENGTH_IN_M = { mm: 0.001, cm: 0.01, m: 1, inch: 0.0254, ft: 0.3048 };
 	const timers = {};
 	const latest = {};
 
@@ -84,15 +86,51 @@
 		const currency = frappe.get_doc(":Company", frm.doc.company)?.default_currency;
 		const data = JSON.parse(row.glass_components || "[]").map((d, i) => ({ ...d, idx: i + 1 }));
 
+		const get_unit = (basis) =>
+			basis === "Per Piece" ? null : basis === "Per Perimeter" ? PERIMETER_UNIT[row.uom] : row.uom;
+		// Rows saved before perimeter charges existed have no stored perimeter
+		const perimeter =
+			flt(row.glass_perimeter_per_piece) ||
+			(2 * (flt(row.glass_height) + flt(row.glass_width)) * (LENGTH_IN_M[row.glass_dimension_unit] || 0)) /
+				(row.uom === "Square Foot" ? 0.3048 : 1);
+		// What a component costs for one piece, and for all the pieces of this row
+		const set_totals = (line) => {
+			const measure = {
+				"Per Area": flt(row.glass_area_per_piece),
+				"Per Perimeter": perimeter,
+				"Per Piece": 1,
+			}[line.charge_basis || "Per Area"];
+			line.one_piece = flt(flt(line.qty) * flt(line.rate) * measure, 2);
+			line.all_pieces = flt(line.one_piece * cint(row.glass_pcs), 2);
+		};
+		data.forEach(set_totals);
+		function update_total() {
+			const line = this.doc || this.grid_row?.doc;
+			if (!line) return;
+			line[this.df.fieldname] = this.get_value();
+			set_totals(line);
+			this.grid_row?.refresh_field("one_piece");
+			this.grid_row?.refresh_field("all_pieces");
+		}
+
 		const dialog = new frappe.ui.Dialog({
 			title: __("Glass Components: {0}", [row.item_code]),
 			size: "extra-large",
 			fields: [
 				{
 					fieldtype: "HTML",
-					options: `<p class="text-muted">${__(
-						"Rates are in {0}. Per Area rates are per {1}. Leave Component empty to add your own.",
-						[currency || __("company currency"), AREA_LABEL[row.uom] || ""]
+					// The desk centers the last grid column, which is meant for a button
+					options: `<style>
+						.glass-components .grid-row > .row .col:last-child { display: block; text-align: right; }
+						.glass-components .grid-row .col:last-child .field-area .form-control:disabled { width: 100%; }
+					</style><p class="text-muted">${__(
+						"Enter the components of 1 PC. The app multiplies them by the {3} PCs of this row. Rates are in {0}: Per Area is per {1}, Per Perimeter is per {2}. Leave Component empty to add your own.",
+						[
+							currency || __("company currency"),
+							AREA_LABEL[row.uom] || "",
+							__(PERIMETER_UNIT[row.uom] || ""),
+							cint(row.glass_pcs),
+						]
 					)}</p>`,
 				},
 				{
@@ -111,7 +149,7 @@
 							options: "Glass Component",
 							label: __("Component"),
 							in_list_view: 1,
-							columns: 3,
+							columns: 2,
 							read_only,
 							only_select: 1,
 							get_query: () => ({ filters: { disabled: 0 } }),
@@ -125,6 +163,7 @@
 									args: { component: name, uom: row.uom },
 								});
 								Object.assign(line, message, { qty: line.qty || 1 });
+								set_totals(line);
 								dialog.fields_dict.components.grid.refresh();
 							},
 						},
@@ -133,38 +172,59 @@
 							fieldtype: "Data",
 							label: __("Description"),
 							in_list_view: 1,
-							columns: 3,
+							columns: 2,
 							reqd: 1,
 							read_only,
 						},
 						{
 							fieldname: "charge_basis",
 							fieldtype: "Select",
-							options: "Per Area\nPer Piece",
+							options: "Per Area\nPer Perimeter\nPer Piece",
 							default: "Per Area",
 							label: __("Charge"),
 							in_list_view: 1,
-							columns: 1,
+							columns: 2,
 							reqd: 1,
 							read_only,
+							onchange: update_total,
 						},
 						{
 							fieldname: "qty",
 							fieldtype: "Float",
 							default: 1,
-							label: __("Qty per Piece"),
+							label: __("Qty in 1 PC"),
 							in_list_view: 1,
 							columns: 1,
 							reqd: 1,
 							read_only,
+							onchange: update_total,
 						},
 						{
 							fieldname: "rate",
 							fieldtype: "Float",
 							label: __("Rate"),
 							in_list_view: 1,
-							columns: 2,
+							columns: 1,
 							read_only,
+							onchange: update_total,
+						},
+						{
+							fieldname: "one_piece",
+							fieldtype: "Float",
+							precision: 2,
+							label: __("Amount for 1 PC"),
+							in_list_view: 1,
+							columns: 1,
+							read_only: 1,
+						},
+						{
+							fieldname: "all_pieces",
+							fieldtype: "Float",
+							precision: 2,
+							label: __("Total for {0} PCs", [cint(row.glass_pcs)]),
+							in_list_view: 1,
+							columns: 1,
+							read_only: 1,
 						},
 					],
 				},
@@ -192,7 +252,7 @@
 							charge_basis: d.charge_basis || "Per Area",
 							qty: flt(d.qty),
 							rate: flt(d.rate),
-							unit: d.charge_basis === "Per Piece" ? null : row.uom,
+							unit: get_unit(d.charge_basis),
 						}))
 					);
 					frm.dirty();
@@ -201,6 +261,7 @@
 				dialog.hide();
 			},
 		});
+		dialog.$wrapper.addClass("glass-components");
 		dialog.show();
 	}
 

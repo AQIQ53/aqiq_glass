@@ -17,8 +17,9 @@ Sales Invoice.
 
 1. **Glass Settings**: activate or deactivate the app, price per **Square Meter** or **Square Foot**, and choose
    the unit for height and width (mm, cm, m, inch, ft).
-2. **Glass Component**: the predefined components. *Per Area* components (glass, coating, spacer) are charged on
-   the glass area. *Per Piece* components (holes, handles, cut-outs) are charged on each piece.
+2. **Glass Component**: the predefined components. *Per Area* components (glass, coating) are charged on
+   the glass area. *Per Perimeter* components (edge polishing, sealant) are charged on 2 x (height + width) of
+   every piece, per meter or foot. *Per Piece* components (holes, handles, cut-outs) are charged on every piece.
 3. **Item**: on the Glass tab, tick **Is Glass Item** and add the default build-up. The Default Unit of Measure
    must be Square Meter or Square Foot. The other one is added to the item automatically.
 4. **Item Price**: the base rate of the glass, as for any other item. It can be zero if components make up the
@@ -34,10 +35,17 @@ Components** to add, change or remove components for that row only.
 - Changing the pricing or size unit affects new rows only. Existing rows keep their units.
 - Component rates are in company currency and are converted to the currency of the document.
 - Area is rounded per piece, to the qty precision, so part deliveries always add up to the order.
-- Per Piece charges are spread over the area, so an amount can differ by a few cents from qty x charge.
+- Per Piece and Per Perimeter charges are spread over the area, so an amount can differ by a few cents from qty x charge.
 - A new component rate does not change existing rows. The rate is copied to the row when it is added.
 - Deactivating hides the glass fields. Saved quantities, prices and glass data stay as they are.
 - Uninstalling removes the glass fields and their data.
+
+## Update
+
+    cd apps/aqiq_glass && git pull && cd ../..
+    bench --site your-site migrate
+    bench build --app aqiq_glass
+    bench restart
 
 ## Tests
 

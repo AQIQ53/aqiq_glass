@@ -35,13 +35,13 @@
   },
   {
    "default": "Per Area",
-   "description": "Per Area: glass, coating, spacer. Per Piece: holes, handles, cut-outs.",
+   "description": "Per Area: glass, coating. Per Perimeter: edge polishing, spacer, sealant. Per Piece: holes, handles, cut-outs. All are charged on every piece.",
    "fieldname": "charge_basis",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Charge",
-   "options": "Per Area\nPer Piece",
+   "options": "Per Area\nPer Perimeter\nPer Piece",
    "reqd": 1
   },
   {
@@ -53,19 +53,19 @@
   },
   {
    "default": "Square Meter",
-   "depends_on": "eval:doc.charge_basis=='Per Area'",
+   "depends_on": "eval:doc.charge_basis!='Per Piece'",
    "description": "Converted automatically when glass is priced in the other unit.",
    "fieldname": "rate_unit",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Rate Is Per",
-   "mandatory_depends_on": "eval:doc.charge_basis=='Per Area'",
-   "options": "Square Meter\nSquare Foot"
+   "mandatory_depends_on": "eval:doc.charge_basis!='Per Piece'",
+   "options": "Square Meter\nSquare Foot\nMeter\nFoot"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-31 08:00:00.000000",
+ "modified": "2026-12-31 13:30:00.000000",
  "modified_by": "Administrator",
  "module": "Aqiq Glass",
  "name": "Glass Component",

@@ -98,6 +98,15 @@ def _sales_item_fields(doctype):
 			"depends_on": IS_GLASS,
 			"print_hide": 1,
 		},
+		{
+			"fieldname": "glass_perimeter_per_piece",
+			"label": "Perimeter per Piece",
+			"fieldtype": "Float",
+			"read_only": 1,
+			"depends_on": IS_GLASS,
+			"print_hide": 1,
+			"description": "2 x (height + width), in meters, or in feet when priced per Square Foot.",
+		},
 		{"fieldname": "glass_column_break", "fieldtype": "Column Break"},
 		{
 			"fieldname": "glass_edit_components",

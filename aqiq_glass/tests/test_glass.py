@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, today
 
-from aqiq_glass.glass import SQFT, SQM, calculate
+from aqiq_glass.glass import SQFT, SQM, calculate, get_component
 
 
 class TestGlass(IntegrationTestCase):
@@ -98,6 +98,56 @@ class TestGlass(IntegrationTestCase):
 		doc.items[0].glass_components = "[]"
 		doc.save()
 		self.assertEqual(doc.items[0].rate, 2000)
+
+	def test_per_piece_charge_is_added_for_every_piece(self):
+		line = {"description": "Hole", "charge_basis": "Per Piece", "qty": 4, "rate": 150}
+		for pcs in (1, 5, 12):
+			row = self.new_doc(glass_pcs=pcs, glass_base_rate=0, glass_components=json.dumps([line])).insert()
+			row = row.items[0]
+			self.assertAlmostEqual(row.amount - row.glass_base_rate * row.qty, 4 * 150 * pcs, places=2)
+
+	def test_perimeter_charge(self):
+		line = {
+			"description": "Polishing",
+			"charge_basis": "Per Perimeter",
+			"qty": 1,
+			"rate": 100,
+			"unit": "Meter",
+		}
+		doc = self.new_doc(glass_components=json.dumps([line])).insert()
+		row = doc.items[0]
+		# 2 x (2 m + 1 m) = 6 m a piece, x 100 x 5 pieces = 3000
+		self.assertEqual((row.glass_perimeter_per_piece, row.amount), (6, 20000 + 3000))
+		# the same area with a longer perimeter: 2 x (4 + 0.5) = 9 m
+		row.glass_height, row.glass_width = 4000, 500
+		doc.save()
+		self.assertEqual((doc.items[0].qty, doc.items[0].amount), (10, 20000 + 4500))
+
+	def test_perimeter_charge_in_feet(self):
+		self.make(
+			"Glass Component",
+			component_name="_Edge",
+			charge_basis="Per Perimeter",
+			rate=100,
+			rate_unit="Meter",
+		)
+		self.configure(pricing_unit=SQFT)
+		values = get_component("_Edge", SQFT)
+		self.assertEqual((values["unit"], values["rate"]), ("Foot", 30.48))
+		row = self.new_doc(glass_components=json.dumps([values])).insert().items[0]
+		self.assertAlmostEqual(row.glass_perimeter_per_piece, 19.685, places=3)
+		self.assertAlmostEqual(row.glass_component_rate * row.qty, 3000, delta=1)
+
+	def test_component_unit_must_match_its_charge(self):
+		for basis, unit in (("Per Perimeter", SQM), ("Per Area", "Meter")):
+			self.assertRaises(
+				frappe.ValidationError,
+				self.make,
+				"Glass Component",
+				component_name="_Bad",
+				charge_basis=basis,
+				rate_unit=unit,
+			)
 
 	def test_unit_change_keeps_existing_rows(self):
 		doc = self.new_doc().insert()
