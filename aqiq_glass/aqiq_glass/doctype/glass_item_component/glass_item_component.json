@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 08:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "component",
+  "qty",
+  "charge_basis"
+ ],
+ "fields": [
+  {
+   "columns": 5,
+   "fieldname": "component",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Component",
+   "options": "Glass Component",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "1",
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty per Piece",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "component.charge_basis",
+   "fieldname": "charge_basis",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Charge",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-31 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Aqiq Glass",
+ "name": "Glass Item Component",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

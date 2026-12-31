@@ -1,0 +1,44 @@
+# Aqiq Glass
+
+Glass sizes, build-up and area pricing for ERPNext v16. Works on Quotation, Sales Order, Delivery Note and
+Sales Invoice.
+
+    area per piece = height x width
+    qty            = area per piece x PCs
+    rate           = base glass rate + components
+
+## Install
+
+    bench get-app https://github.com/AQIQ53/aqiq_glass
+    bench --site your-site install-app aqiq_glass
+    bench build --app aqiq_glass
+
+## Set up
+
+1. **Glass Settings**: activate or deactivate the app, price per **Square Meter** or **Square Foot**, and choose
+   the unit for height and width (mm, cm, m, inch, ft).
+2. **Glass Component**: the predefined components. *Per Area* components (glass, coating, spacer) are charged on
+   the glass area. *Per Piece* components (holes, handles, cut-outs) are charged on each piece.
+3. **Item**: on the Glass tab, tick **Is Glass Item** and add the default build-up. The Default Unit of Measure
+   must be Square Meter or Square Foot. The other one is added to the item automatically.
+4. **Item Price**: the base rate of the glass, as for any other item. It can be zero if components make up the
+   whole price.
+
+## Use
+
+Add a glass item to a quotation or order and enter height, width and PCs. Open the row and choose **Edit
+Components** to add, change or remove components for that row only.
+
+## Good to know
+
+- Changing the pricing or size unit affects new rows only. Existing rows keep their units.
+- Component rates are in company currency and are converted to the currency of the document.
+- Area is rounded per piece, to the qty precision, so part deliveries always add up to the order.
+- Per Piece charges are spread over the area, so an amount can differ by a few cents from qty x charge.
+- A new component rate does not change existing rows. The rate is copied to the row when it is added.
+- Deactivating hides the glass fields. Saved quantities, prices and glass data stay as they are.
+- Uninstalling removes the glass fields and their data.
+
+## Tests
+
+    bench --site test-site run-tests --app aqiq_glass

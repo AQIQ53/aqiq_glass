@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "pricing_section",
+  "pricing_unit",
+  "column_break_1",
+  "dimension_unit"
+ ],
+ "fields": [
+  {
+   "default": "1",
+   "description": "When off, the glass fields are hidden and ERPNext works as standard. Saved glass data is kept.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Activate Glass Build-Up"
+  },
+  {
+   "depends_on": "enabled",
+   "fieldname": "pricing_section",
+   "fieldtype": "Section Break",
+   "label": "Pricing"
+  },
+  {
+   "default": "Square Meter",
+   "description": "Used for new sales rows. Existing rows keep the unit they were priced in.",
+   "fieldname": "pricing_unit",
+   "fieldtype": "Select",
+   "label": "Price Glass Per",
+   "options": "Square Meter\nSquare Foot",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "mm",
+   "description": "Used for new sales rows. Existing rows keep their unit.",
+   "fieldname": "dimension_unit",
+   "fieldtype": "Select",
+   "label": "Height and Width Entered In",
+   "options": "mm\ncm\nm\ninch\nft",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-31 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Aqiq Glass",
+ "name": "Glass Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Sales Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
