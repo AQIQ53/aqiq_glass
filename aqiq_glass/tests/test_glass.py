@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, today
 
-from aqiq_glass.glass import SQFT, SQM, calculate, get_component
+from aqiq_glass.glass import SQFT, SQM, calculate, get_component, round_up
 from aqiq_glass.printing import get_glass_print_lines
 
 
@@ -230,6 +230,17 @@ class TestGlass(IntegrationTestCase):
 		doc.save()
 		self.assertEqual(doc.items[0].qty, 21)
 		self.assertAlmostEqual(self.new_doc(glass_pcs=1).insert().items[0].qty, 21.528, places=3)
+
+	def test_size_rounded_up_to_a_centimeter(self):
+		self.configure(rounding_step=1, rounding_unit="cm")
+		row = self.new_doc(glass_height=2034, glass_width=923, glass_pcs=1).insert().items[0]
+		self.assertEqual((row.glass_charged_size, row.qty), ("2040 x 930 mm", 1.897))
+		self.assertAlmostEqual(row.glass_perimeter_per_piece, 5.914, places=3)
+		row = self.new_doc(glass_height=2030, glass_width=920, glass_pcs=1).insert().items[0]
+		self.assertEqual((row.glass_charged_size, row.qty), ("2030 x 920 mm", 1.868))
+		# every whole centimeter stays as it is
+		for cm in range(1, 400):
+			self.assertAlmostEqual(round_up(cm * 10 * 0.001, 0.01), cm / 100, places=9)
 
 	def test_shape_sets_the_perimeter(self):
 		line = {

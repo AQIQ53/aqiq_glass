@@ -17,7 +17,7 @@ Sales Invoice.
 
 1. **Glass Settings**: activate or deactivate the app, price per **Square Meter** or **Square Foot**, and choose
    the unit for height and width (mm, cm, m, inch, ft).
-   To charge on a rounded size, set **Round Each Side Up To The Next**, in mm or inches. With 152.4 mm (6 inches),
+   To charge on a rounded size, set **Round Each Side Up To The Next**, in mm, cm or inches. With 152.4 mm (6 inches),
    920 x 2030 mm is charged as 1066.8 x 2133.6 mm = 24.5 sq ft. 0 charges the exact size.
 2. **Glass Shape**: each shape has a formula for its perimeter. Rectangle, Circle, Oval, Half Circle, Right Triangle,
    Isosceles Triangle and Arched Top are included, and you can add your own from the height and width. The area charged

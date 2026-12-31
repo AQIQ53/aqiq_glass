@@ -60,7 +60,7 @@
   },
   {
    "default": "0",
-   "description": "0 charges the exact size. With 100 mm, 920 x 2030 mm is charged as 1000 x 2100 mm. 6 inches is 152.4 mm. The perimeter always uses the exact size. Used for new sales rows.",
+   "description": "0 charges the exact size. With 1 cm, 923 x 2034 mm is charged as 930 x 2040 mm. The perimeter always uses the exact size. Used for new sales rows.",
    "fieldname": "rounding_step",
    "fieldtype": "Float",
    "label": "Round Each Side Up To The Next",
@@ -75,7 +75,7 @@
    "fieldname": "rounding_unit",
    "fieldtype": "Select",
    "label": "Rounding Unit",
-   "options": "mm\ninch"
+   "options": "mm\ncm\ninch"
   },
   {
    "depends_on": "enabled",
@@ -94,7 +94,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-31 15:00:00.000000",
+ "modified": "2026-12-31 15:30:00.000000",
  "modified_by": "Administrator",
  "module": "Aqiq Glass",
  "name": "Glass Settings",
