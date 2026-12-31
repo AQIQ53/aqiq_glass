@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from aqiq_glass.glass import PER_AREA, PER_PERIMETER, get_settings, parse_components
+from aqiq_glass.glass import PER_AREA, PER_PERIMETER, SQFT, SQM, get_settings, parse_components
 
 
 def get_glass_print_lines(doc, row):
@@ -40,3 +40,7 @@ def make_line(description, qty, rate):
 
 def format_glass_number(value):
 	return f"{flt(value, 3):,.10g}"
+
+
+def get_glass_uom_label(uom):
+	return {SQM: "m²", SQFT: "ft²"}.get(uom) or _(uom or "")

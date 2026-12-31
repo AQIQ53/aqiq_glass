@@ -19,6 +19,7 @@ jinja = {
 	"methods": [
 		"aqiq_glass.printing.get_glass_print_lines",
 		"aqiq_glass.printing.format_glass_number",
+		"aqiq_glass.printing.get_glass_uom_label",
 	]
 }
 

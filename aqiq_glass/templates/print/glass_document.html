@@ -6,35 +6,47 @@
 {%- set show_prices = not doc.get("print_without_amount") -%}
 
 <style>
+	.gd-page { width: 100%; border-collapse: collapse; }
+	.gd-page > tbody > tr > td, .gd-page > tfoot > tr > td { padding: 0; border: none; }
+	.gd-page, .gd-page > tbody, .gd-page > tbody > tr, .gd-page > tbody > tr > td, .gd-page .gd { page-break-inside: auto !important; break-inside: auto !important; }
+	@media print { .gd-page > tfoot { display: table-footer-group; } .gd-clear { height: 19mm; } }
 	.gd { font-size: 12px; color: #1f2328; }
 	.gd table { width: 100%; border-collapse: collapse; }
 	.gd .gd-muted { color: #6b7280; }
 	.gd .gd-status { text-align: center; font-size: 14px; margin: 8px 0; }
-	.gd .gd-top { margin: 14px 0 18px; }
+	.gd .gd-top { margin: 0 0 10px; }
 	.gd .gd-top > tbody > tr > td { vertical-align: top; padding: 0; }
 	.gd .gd-party { font-size: 14px; font-weight: 600; }
-	.gd .gd-facts td { padding: 7px 0; border-bottom: 1px solid #e5e7eb; }
+	.gd .gd-facts td { padding: 3px 0; border-bottom: 1px solid #e5e7eb; }
 	.gd .gd-items { border: 1px solid #374151; }
-	.gd .gd-items th, .gd .gd-items td { border: 1px solid #374151; padding: 7px 6px; vertical-align: top; }
+	.gd .gd-items th, .gd .gd-items td { border: 1px solid #374151; padding: 5px 6px; line-height: 1.35; vertical-align: top; }
 	.gd .gd-items th { background: #f3f3f3; font-size: 11px; font-weight: 600; text-align: left; vertical-align: bottom; }
 	.gd .gd-items thead { display: table-header-group; }
 	.gd .gd-items tr { page-break-inside: avoid; }
 	.gd .gd-items .r { text-align: right; white-space: nowrap; }
 	.gd .gd-items .c { text-align: center; }
 	.gd .gd-items th.r { white-space: normal; }
-	.gd .gd-items tr.gd-line td { border-top: none; border-bottom: none; border-left: none; border-right: none; background: #f8f8f8; padding: 4px 6px; }
+	.gd .gd-items tr.gd-line td { border-top: none; border-bottom: none; border-left: none; border-right: none; background: #f8f8f8; padding: 2px 6px; }
 	.gd .gd-items tr.gd-line td:first-child { border-left: 1px solid #374151; }
 	.gd .gd-items tr.gd-line td:last-child { border-right: 1px solid #374151; }
 	.gd .gd-items tr.gd-first { page-break-after: avoid; }
 	.gd .gd-end { page-break-inside: avoid; margin-top: 10px; }
 	.gd .gd-end > tbody > tr > td { vertical-align: top; padding: 0; }
-	.gd .gd-totals td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+	.gd .gd-totals td { padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
 	.gd .gd-totals td + td { text-align: right; white-space: nowrap; }
 	.gd .gd-grand td { font-size: 14px; font-weight: 700; }
-	.gd .gd-terms { margin-top: 18px; }
+	.gd .gd-terms { margin-top: 10px; }
 </style>
 
-{% if letter_head and not no_letterhead %}<div class="letter-head">{{ letter_head }}</div>{% endif %}
+{#- Many letterheads already show the number and the date of the document -#}
+{%- set header = letter_head if letter_head and not no_letterhead else "" -%}
+{%- set number_in_header = doc.name in header -%}
+{%- set date_field = "transaction_date" if doc.get("transaction_date") else "posting_date" -%}
+{%- set date_in_header = number_in_header and doc.get_formatted(date_field) in header -%}
+
+{% if header %}<div class="letter-head">{{ header }}</div>{% endif %}
+{#- The empty table footer repeats on every page and keeps the text clear of a letterhead footer pinned to the page -#}
+<table class="gd-page"><tfoot class="hidden-pdf"><tr><td>{% if footer and not no_letterhead %}<div class="gd-clear"></div>{% endif %}</td></tr></tfoot><tbody><tr><td>
 <div class="gd">
 	{% if doc.docstatus == 0 %}<div class="gd-status">{{ _("DRAFT") }}</div>
 	{% elif doc.docstatus == 2 %}<div class="gd-status">{{ _("CANCELLED") }}</div>{% endif %}
@@ -50,9 +62,9 @@
 		</td>
 		<td>
 			<table class="gd-facts"><tbody>
-				<tr><td><b>{{ _(doc.select_print_heading or doc.doctype) }}</b></td><td class="text-right"><b>{{ doc.name }}</b></td></tr>
+				{% if not number_in_header %}<tr><td><b>{{ _(doc.select_print_heading or doc.doctype) }}</b></td><td class="text-right"><b>{{ doc.name }}</b></td></tr>{% endif %}
 				{% for field, label in (("transaction_date", "Date"), ("posting_date", "Date"), ("valid_till", "Valid Till"), ("delivery_date", "Delivery Date"), ("due_date", "Due Date"), ("po_no", "Customer PO")) %}
-				{% if doc.get(field) %}<tr><td class="gd-muted">{{ _(label) }}</td><td class="text-right">{{ doc.get_formatted(field) }}</td></tr>{% endif %}
+				{% if doc.get(field) and not (date_in_header and field == date_field) %}<tr><td class="gd-muted">{{ _(label) }}</td><td class="text-right">{{ doc.get_formatted(field) }}</td></tr>{% endif %}
 				{% endfor %}
 				{% if show_prices %}<tr><td class="gd-muted">{{ _("Currency") }}</td><td class="text-right">{{ doc.currency }}</td></tr>{% endif %}
 			</tbody></table>
@@ -68,7 +80,7 @@
 			<th class="r" style="width: 8%;">{{ _("Width") }}{{ size_unit }}</th>
 			<th class="r" style="width: 8%;">{{ _("Height") }}{{ size_unit }}</th>
 			{% endif %}
-			<th style="width: 8%;">{{ _("UOM") }}</th>
+			<th style="width: 6%;">{{ _("UOM") }}</th>
 			{% if glass_rows %}<th class="r" style="width: 7%;">{{ _("Pcs") }}</th>{% endif %}
 			<th class="r" style="width: 8%;">{{ _("Qty") }}</th>
 			{% if show_prices %}
@@ -97,7 +109,7 @@
 				<td class="r">{% if row.is_glass_item %}{{ format_glass_number(row.glass_width) }}{{ suffix }}{% endif %}</td>
 				<td class="r">{% if row.is_glass_item %}{{ format_glass_number(row.glass_height) }}{{ suffix }}{% endif %}</td>
 				{% endif %}
-				<td>{{ _(row.uom) }}</td>
+				<td>{{ get_glass_uom_label(row.uom) }}</td>
 				{% if glass_rows %}<td class="r">{% if row.is_glass_item %}{{ row.glass_pcs }}{% endif %}</td>{% endif %}
 				<td class="r">{{ format_glass_number(row.qty) }}</td>
 				{% if show_prices %}
@@ -145,4 +157,5 @@
 
 	{% if doc.terms %}<div class="gd-terms"><div class="gd-muted">{{ _("Terms and Conditions") }}</div>{{ doc.terms }}</div>{% endif %}
 </div>
+</td></tr></tbody></table>
 {% if footer and not no_letterhead %}<div class="letter-head-footer" id="footer-html">{{ footer }}</div>{% endif %}

@@ -325,6 +325,7 @@ class TestGlass(IntegrationTestCase):
 			self.assertAlmostEqual(sum(d.amount for d in lines), row.amount, delta=0.1)
 			html = frappe.get_print(doctype, doc.name, print_format=f"Glass {doctype}")
 			self.assertIn("* Hole &lt;b&gt;", html)
+			self.assertIn("<td>m²</td>", html)
 			self.assertIn("987.00", html)
 			self.configure(hide_component_prices=1)
 			html = frappe.get_print(doctype, doc.name, print_format=f"Glass {doctype}")
