@@ -16,6 +16,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
+from aqiq_glass.item_price import protect_glass_prices
+
 SQM = "Square Meter"
 SQFT = "Square Foot"
 AREA_IN_SQM = {SQM: 1.0, SQFT: 0.09290304}
@@ -70,6 +72,8 @@ def is_enabled():
 def apply_to_document(doc, method=None):
 	if not is_enabled():
 		return
+
+	protect_glass_prices()
 
 	# Imported and API documents can arrive before ERPNext has set their exchange rates
 	if not (flt(doc.get("conversion_rate")) and flt(doc.get("plc_conversion_rate"))):

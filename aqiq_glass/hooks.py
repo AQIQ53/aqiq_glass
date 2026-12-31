@@ -10,6 +10,9 @@ after_install = "aqiq_glass.setup.after_install"
 after_migrate = "aqiq_glass.setup.after_migrate"
 before_uninstall = "aqiq_glass.setup.before_uninstall"
 
+before_request = ["aqiq_glass.item_price.protect_glass_prices"]
+before_job = ["aqiq_glass.item_price.protect_glass_prices"]
+
 extend_bootinfo = "aqiq_glass.setup.extend_bootinfo"
 
 _sales_form = "public/js/glass_sales.js"

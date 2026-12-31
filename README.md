@@ -32,6 +32,7 @@ Components** to add, change or remove components for that row only.
 
 ## Good to know
 
+- ERPNext never creates or updates an Item Price from a glass row, because that rate includes the components.
 - Changing the pricing or size unit affects new rows only. Existing rows keep their units.
 - Component rates are in company currency and are converted to the currency of the document.
 - Area is rounded per piece, to the qty precision, so part deliveries always add up to the order.

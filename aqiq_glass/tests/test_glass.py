@@ -149,6 +149,38 @@ class TestGlass(IntegrationTestCase):
 				rate_unit=unit,
 			)
 
+	def test_glass_rate_is_never_saved_as_the_item_price(self):
+		stock_settings = {"auto_insert_price_list_rate_if_missing": 1, "update_existing_price_list_rate": 1}
+		for field, value in stock_settings.items():
+			frappe.db.set_single_value("Stock Settings", field, value)
+		frappe.clear_document_cache("Stock Settings", "Stock Settings")
+		common = {"item_group": "All Item Groups", "is_stock_item": 0}
+		unpriced = self.make(
+			"Item",
+			common,
+			item_code="_Glass Unit",
+			stock_uom=SQM,
+			is_glass_item=1,
+			glass_components=[{"component": "_Tempering", "qty": 2}],
+		)
+		for _attempt in range(3):
+			doc = self.new_doc(item_code=unpriced).insert()
+			doc.save()
+			self.assertEqual((doc.items[0].glass_base_rate, doc.items[0].rate), (0, 1000))
+		self.assertFalse(frappe.db.exists("Item Price", {"item_code": unpriced}))
+
+		doc = self.new_doc().insert()
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": self.item}, "price_list_rate"), 2000)
+
+		# other items still follow the ERPNext setting
+		plain = self.make("Item", common, item_code="_Plain", stock_uom="Nos")
+		doc = self.new_doc()
+		doc.items = []
+		doc.append("items", {"item_code": plain, "qty": 1, "rate": 70})
+		doc.insert()
+		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": plain}, "price_list_rate"), 70)
+
 	def test_unit_change_keeps_existing_rows(self):
 		doc = self.new_doc().insert()
 		self.configure(pricing_unit=SQFT, dimension_unit="cm")
