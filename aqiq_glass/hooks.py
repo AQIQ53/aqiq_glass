@@ -15,6 +15,13 @@ before_job = ["aqiq_glass.item_price.protect_glass_prices"]
 
 extend_bootinfo = "aqiq_glass.setup.extend_bootinfo"
 
+jinja = {
+	"methods": [
+		"aqiq_glass.printing.get_glass_print_details",
+		"aqiq_glass.printing.get_short_unit",
+	]
+}
+
 _sales_form = "public/js/glass_sales.js"
 doctype_js = {
 	"Quotation": _sales_form,

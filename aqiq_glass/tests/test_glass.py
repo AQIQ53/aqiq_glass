@@ -181,6 +181,20 @@ class TestGlass(IntegrationTestCase):
 		doc.insert()
 		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": plain}, "price_list_rate"), 70)
 
+	def test_print_formats(self):
+		components = [
+			{"description": "Tempering", "charge_basis": "Per Area", "qty": 1, "rate": 987, "unit": SQM},
+			{"description": "Hole <b>", "charge_basis": "Per Piece", "qty": 4, "rate": 1},
+		]
+		for doctype in ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"):
+			doc = self.new_doc(doctype, glass_height=2100, glass_components=json.dumps(components)).insert()
+			html = frappe.get_print(doctype, doc.name, print_format=f"Glass {doctype}")
+			self.assertIn('<div class="gd-component">Tempering</div>', html)
+			self.assertIn('<div class="gd-component">4 × Hole &lt;b&gt;</div>', html)
+			self.assertIn("Height (mm)", html)
+			self.assertIn('<td class="r">2,100</td>', html)
+			self.assertNotIn("987", html)
+
 	def test_unit_change_keeps_existing_rows(self):
 		doc = self.new_doc().insert()
 		self.configure(pricing_unit=SQFT, dimension_unit="cm")

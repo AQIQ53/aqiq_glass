@@ -1,0 +1,131 @@
+{#- Shared by the glass print formats of Quotation, Sales Order, Delivery Note and Sales Invoice -#}
+{%- set glass = {} -%}
+{%- set units = [] -%}
+{%- for row in doc.items -%}
+	{%- set details = get_glass_print_details(row) -%}
+	{%- if details -%}
+		{%- set _x = glass.update({row.name: details}) -%}
+		{%- if details.unit not in units %}{% set _x = units.append(details.unit) %}{% endif -%}
+	{%- endif -%}
+{%- endfor -%}
+{%- set size_unit = " (" ~ units[0] ~ ")" if units | length == 1 else "" -%}
+{%- set show_prices = not doc.get("print_without_amount") -%}
+
+<style>
+	.gd { font-size: 12px; color: #1f2328; }
+	.gd table { width: 100%; border-collapse: collapse; }
+	.gd .gd-muted { color: #6b7280; }
+	.gd .gd-status { text-align: center; font-size: 14px; margin: 8px 0; }
+	.gd .gd-top { margin: 14px 0 18px; }
+	.gd .gd-top > tbody > tr > td { vertical-align: top; padding: 0; }
+	.gd .gd-party { font-size: 14px; font-weight: 600; }
+	.gd .gd-facts td { padding: 7px 0; border-bottom: 1px solid #e5e7eb; }
+	.gd .gd-items { border: 1px solid #d1d5db; }
+	.gd .gd-items th, .gd .gd-items td { border: 1px solid #e0e2e6; padding: 7px 8px; vertical-align: top; }
+	.gd .gd-items th { background: #f3f3f3; font-size: 11px; font-weight: 600; text-align: left; vertical-align: bottom; }
+	.gd .gd-items thead { display: table-header-group; }
+	.gd .gd-items tr { page-break-inside: avoid; }
+	.gd .gd-items .r { text-align: right; white-space: nowrap; }
+	.gd .gd-items .c { text-align: center; }
+	.gd .gd-items th.r { white-space: normal; }
+	.gd .gd-name { font-weight: 600; }
+	.gd .gd-component { padding-left: 12px; margin-top: 3px; line-height: 1.35; }
+	.gd .gd-end { page-break-inside: avoid; margin-top: 10px; }
+	.gd .gd-end > tbody > tr > td { vertical-align: top; padding: 0; }
+	.gd .gd-totals td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+	.gd .gd-totals td + td { text-align: right; white-space: nowrap; }
+	.gd .gd-grand td { font-size: 14px; font-weight: 700; }
+	.gd .gd-terms { margin-top: 18px; }
+</style>
+
+{% if letter_head and not no_letterhead %}<div class="letter-head">{{ letter_head }}</div>{% endif %}
+<div class="gd">
+	{% if doc.docstatus == 0 %}<div class="gd-status">{{ _("DRAFT") }}</div>
+	{% elif doc.docstatus == 2 %}<div class="gd-status">{{ _("CANCELLED") }}</div>{% endif %}
+
+	<table class="gd-top"><tbody><tr>
+		<td style="width: 56%; padding-right: 24px;">
+			<div class="gd-muted">{{ _("Customer") }}</div>
+			<div class="gd-party">{{ (doc.customer_name or doc.get("customer") or doc.get("party_name") or "") | e }}</div>
+			{% if doc.address_display %}<div>{{ doc.address_display }}</div>{% endif %}
+			{% if doc.contact_display %}<div>{{ doc.contact_display | e }}</div>{% endif %}
+			{% if doc.contact_mobile %}<div>{{ doc.contact_mobile | e }}</div>{% endif %}
+			{% if doc.get("tax_id") %}<div>{{ _("Tax ID") }}: {{ doc.tax_id | e }}</div>{% endif %}
+		</td>
+		<td>
+			<table class="gd-facts"><tbody>
+				<tr><td><b>{{ _(doc.select_print_heading or doc.doctype) }}</b></td><td class="text-right"><b>{{ doc.name }}</b></td></tr>
+				{% for field, label in (("transaction_date", "Date"), ("posting_date", "Date"), ("valid_till", "Valid Till"), ("delivery_date", "Delivery Date"), ("due_date", "Due Date"), ("po_no", "Customer PO")) %}
+				{% if doc.get(field) %}<tr><td class="gd-muted">{{ _(label) }}</td><td class="text-right">{{ doc.get_formatted(field) }}</td></tr>{% endif %}
+				{% endfor %}
+			</tbody></table>
+		</td>
+	</tr></tbody></table>
+
+	<table class="gd-items">
+		<thead><tr>
+			<th class="c" style="width: 5%;">{{ _("No") }}</th>
+			<th>{{ _("Item") }}</th>
+			{% if glass %}
+			<th class="r" style="width: 9%;">{{ _("Height") }}{{ size_unit }}</th>
+			<th class="r" style="width: 9%;">{{ _("Width") }}{{ size_unit }}</th>
+			<th class="r" style="width: 6%;">{{ _("PCs") }}</th>
+			{% endif %}
+			<th class="r" style="width: 11%;">{{ _("Quantity") }}</th>
+			{% if show_prices %}
+			<th class="r" style="width: 14%;">{{ _("Rate") }}</th>
+			<th class="r" style="width: 16%;">{{ _("Amount") }}</th>
+			{% endif %}
+		</tr></thead>
+		<tbody>
+			{% for row in doc.items %}
+			{% set details = glass.get(row.name) %}
+			<tr>
+				<td class="c">{{ row.idx }}</td>
+				<td>
+					<div class="gd-name">{{ (row.item_name or row.item_code) | e }}</div>
+					{% if details %}
+					{% for component in details.components %}<div class="gd-component">{{ component | e }}</div>{% endfor %}
+					{% elif row.description and (row.description | striptags | trim) not in (row.item_name, row.item_code) %}
+					<div class="gd-muted">{{ row.description }}</div>
+					{% endif %}
+				</td>
+				{% if glass %}
+				{% set suffix = " " ~ details.unit if details and not size_unit else "" %}
+				<td class="r">{% if details %}{{ details.height }}{{ suffix }}{% endif %}</td>
+				<td class="r">{% if details %}{{ details.width }}{{ suffix }}{% endif %}</td>
+				<td class="r">{% if details %}{{ details.pcs }}{% endif %}</td>
+				{% endif %}
+				<td class="r">{{ row.get_formatted("qty", doc) }} {{ get_short_unit(row.uom) }}</td>
+				{% if show_prices %}
+				<td class="r">{{ row.get_formatted("rate", doc) }}</td>
+				<td class="r">{{ row.get_formatted("amount", doc) }}</td>
+				{% endif %}
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+
+	{% if show_prices %}
+	<table class="gd-end"><tbody><tr>
+		<td style="width: 50%; padding: 6px 24px 0 0;">
+			{% if doc.in_words %}<span class="gd-muted">{{ _("In Words") }}</span><br>{{ doc.in_words }}{% endif %}
+		</td>
+		<td>
+			<table class="gd-totals"><tbody>
+				<tr><td class="gd-muted">{{ _("Sub Total") }}</td><td>{{ doc.get_formatted("total") }}</td></tr>
+				{% if doc.discount_amount and doc.apply_discount_on == "Net Total" %}<tr><td class="gd-muted">{{ _("Discount") }}</td><td>- {{ doc.get_formatted("discount_amount") }}</td></tr>{% endif %}
+				{% for tax in doc.taxes %}{% if tax.tax_amount %}
+				<tr><td class="gd-muted">{{ tax.description }}{% if tax.included_in_print_rate %} ({{ _("included") }}){% endif %}</td><td>{{ tax.get_formatted("tax_amount", doc) }}</td></tr>
+				{% endif %}{% endfor %}
+				{% if doc.discount_amount and doc.apply_discount_on != "Net Total" %}<tr><td class="gd-muted">{{ _("Discount") }}</td><td>- {{ doc.get_formatted("discount_amount") }}</td></tr>{% endif %}
+				{% if doc.rounding_adjustment and doc.rounded_total %}<tr><td class="gd-muted">{{ _("Rounding") }}</td><td>{{ doc.get_formatted("rounding_adjustment") }}</td></tr>{% endif %}
+				<tr class="gd-grand"><td>{{ _("Grand Total") }}</td><td>{{ doc.get_formatted("rounded_total") if doc.rounded_total else doc.get_formatted("grand_total") }}</td></tr>
+			</tbody></table>
+		</td>
+	</tr></tbody></table>
+	{% endif %}
+
+	{% if doc.terms %}<div class="gd-terms"><div class="gd-muted">{{ _("Terms and Conditions") }}</div>{{ doc.terms }}</div>{% endif %}
+</div>
+{% if footer and not no_letterhead %}<div class="letter-head-footer" id="footer-html">{{ footer }}</div>{% endif %}

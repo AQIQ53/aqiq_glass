@@ -30,6 +30,12 @@ Sales Invoice.
 Add a glass item to a quotation or order and enter height, width and PCs. Open the row and choose **Edit
 Components** to add, change or remove components for that row only.
 
+## Print
+
+Choose **Glass Quotation**, **Glass Sales Order**, **Glass Delivery Note** or **Glass Sales Invoice** when printing.
+They show the height, width and PCs of each item, with each component on its own line beneath it. Component prices
+are not printed. To use one every time, set it as the Default Print Format of the document in Customize Form.
+
 ## Good to know
 
 - ERPNext never creates or updates an Item Price from a glass row, because that rate includes the components.
