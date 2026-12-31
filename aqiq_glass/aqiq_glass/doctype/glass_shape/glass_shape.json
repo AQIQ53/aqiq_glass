@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:shape_name",
+ "creation": "2026-12-31 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "shape_name",
+  "description",
+  "column_break_1",
+  "disabled",
+  "formula_section",
+  "perimeter_formula",
+  "column_break_2",
+  "area_formula",
+  "example_section",
+  "example_height",
+  "column_break_3",
+  "example_width",
+  "column_break_4",
+  "example_result"
+ ],
+ "fields": [
+  {
+   "fieldname": "shape_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shape Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "How to Measure"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Disabled"
+  },
+  {
+   "fieldname": "formula_section",
+   "fieldtype": "Section Break",
+   "label": "Formulas"
+  },
+  {
+   "description": "For example 2 * (height + width). Use height, width, pi, sqrt(), max() and min().",
+   "fieldname": "perimeter_formula",
+   "fieldtype": "Small Text",
+   "label": "Perimeter",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Leave empty to charge height x width, the rectangle that the shape is cut from. Use height, width, pi, sqrt(), max() and min().",
+   "fieldname": "area_formula",
+   "fieldtype": "Small Text",
+   "label": "Charged Area"
+  },
+  {
+   "fieldname": "example_section",
+   "fieldtype": "Section Break",
+   "label": "Check the Formulas"
+  },
+  {
+   "default": "1000",
+   "fieldname": "example_height",
+   "fieldtype": "Float",
+   "label": "Example Height (mm)"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1000",
+   "fieldname": "example_width",
+   "fieldtype": "Float",
+   "label": "Example Width (mm)"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "example_result",
+   "fieldtype": "HTML",
+   "label": "Result"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-31 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Aqiq Glass",
+ "name": "Glass Shape",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Stock User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Item Manager"
+  }
+ ],
+ "quick_entry": 1,
+ "search_fields": "description",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

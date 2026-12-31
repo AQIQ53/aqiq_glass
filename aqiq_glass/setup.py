@@ -1,6 +1,8 @@
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from aqiq_glass.shapes import add_default_shapes
+
 SALES_ITEM_DOCTYPES = ("Quotation Item", "Sales Order Item", "Delivery Note Item", "Sales Invoice Item")
 
 IS_GLASS = "eval:doc.is_glass_item"
@@ -22,11 +24,20 @@ def _item_fields():
 			"description": "Sold by area. Height, width and pieces are entered on each sales row.",
 		},
 		{
+			"fieldname": "glass_shape",
+			"label": "Default Shape",
+			"fieldtype": "Link",
+			"options": "Glass Shape",
+			"insert_after": "is_glass_item",
+			"depends_on": IS_GLASS,
+			"description": "Sets how the perimeter is calculated. Can be changed on each sales row. Empty means Rectangle.",
+		},
+		{
 			"fieldname": "glass_components",
 			"label": "Default Build-Up",
 			"fieldtype": "Table",
 			"options": "Glass Item Component",
-			"insert_after": "is_glass_item",
+			"insert_after": "glass_shape",
 			"depends_on": IS_GLASS,
 			"description": "Copied to each new sales row, where it can be changed.",
 		},
@@ -52,6 +63,15 @@ def _sales_item_fields(doctype):
 			"label": "Glass Size and Build-Up",
 			"fieldtype": "Section Break",
 			"depends_on": IS_GLASS,
+		},
+		{
+			"fieldname": "glass_shape",
+			"label": "Shape",
+			"fieldtype": "Link",
+			"options": "Glass Shape",
+			"link_filters": '[["Glass Shape","disabled","=",0]]',
+			"depends_on": IS_GLASS,
+			"print_hide": 1,
 		},
 		{
 			"fieldname": "glass_height",
@@ -114,7 +134,7 @@ def _sales_item_fields(doctype):
 			"read_only": 1,
 			"depends_on": IS_GLASS,
 			"print_hide": 1,
-			"description": "2 x (height + width), in meters, or in feet when priced per Square Foot.",
+			"description": "Calculated from the shape, in meters, or in feet when priced per Square Foot.",
 		},
 		{"fieldname": "glass_column_break", "fieldtype": "Column Break"},
 		{
@@ -152,6 +172,7 @@ def _sales_item_fields(doctype):
 		hidden("is_glass_item", "Check"),
 		hidden("glass_components", "Long Text"),
 		hidden("glass_size_rounding", "Data"),
+		hidden("glass_size_key", "Data"),
 		hidden("glass_item_code", "Data"),
 		hidden("glass_area_uom", "Data"),
 		hidden("glass_list_rate", "Currency", options="currency"),
@@ -175,6 +196,7 @@ def get_custom_fields():
 
 
 def after_install():
+	add_default_shapes()
 	sync_custom_fields()
 	settings = frappe.get_single("Glass Settings")
 	settings.enabled = 1
@@ -184,6 +206,10 @@ def after_install():
 
 
 def after_migrate():
+	add_default_shapes()
+	# a setting added by an update has no value on sites that already had the app
+	if not frappe.db.get_single_value("Glass Settings", "rounding_unit"):
+		frappe.db.set_single_value("Glass Settings", "rounding_unit", "mm")
 	sync_custom_fields()
 
 

@@ -1,4 +1,5 @@
 import json
+import math
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -47,7 +48,8 @@ class TestGlass(IntegrationTestCase):
 				"enabled": enabled,
 				"pricing_unit": pricing_unit,
 				"dimension_unit": dimension_unit,
-				"size_rounding": "Exact Size",
+				"rounding_step": 0,
+				"rounding_unit": "mm",
 				"hide_component_prices": 0,
 				**other,
 			}
@@ -191,8 +193,8 @@ class TestGlass(IntegrationTestCase):
 		doc.insert()
 		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": plain}, "price_list_rate"), 70)
 
-	def test_size_rounded_up_to_six_inches(self):
-		self.configure(pricing_unit=SQFT, size_rounding="6 inch")
+	def test_size_rounded_up_to_a_step(self):
+		self.configure(pricing_unit=SQFT, rounding_step=152.4)
 		components = [
 			{"description": "Big Holes", "charge_basis": "Per Piece", "qty": 2, "rate": 100},
 			{"description": "Off Cut", "charge_basis": "Per Piece", "qty": 4, "rate": 300},
@@ -213,14 +215,14 @@ class TestGlass(IntegrationTestCase):
 		).insert()
 		row = doc.items[0]
 		self.assertEqual((row.qty, row.rate, row.amount), (24.5, 417.14, 10219.93))
-		self.assertEqual(row.glass_charged_size, "7 x 3.5 ft")
+		self.assertEqual(row.glass_charged_size, "2133.6 x 1066.8 mm")
 		self.assertAlmostEqual(row.glass_perimeter_per_piece, 2 * 2.95 / 0.3048, places=2)
 		row.glass_height = 1770
 		doc.save()
 		self.assertEqual(doc.items[0].qty, 21)
 
 		# 36 inches is already on a step, and saved rows keep their rounding when the setting changes
-		self.configure(pricing_unit=SQFT, dimension_unit="inch", size_rounding="6 inch")
+		self.configure(pricing_unit=SQFT, dimension_unit="inch", rounding_step=6, rounding_unit="inch")
 		row = self.new_doc(glass_height=36, glass_width=24, glass_pcs=1).insert().items[0]
 		self.assertEqual(row.qty, 6)
 		self.configure(pricing_unit=SQFT)
@@ -228,6 +230,70 @@ class TestGlass(IntegrationTestCase):
 		doc.save()
 		self.assertEqual(doc.items[0].qty, 21)
 		self.assertAlmostEqual(self.new_doc(glass_pcs=1).insert().items[0].qty, 21.528, places=3)
+
+	def test_shape_sets_the_perimeter(self):
+		line = {
+			"description": "Polishing",
+			"charge_basis": "Per Perimeter",
+			"qty": 1,
+			"rate": 100,
+			"unit": "Meter",
+		}
+		expected = {
+			"Rectangle": 6,
+			"Oval": 4.844,
+			"Right Triangle": 3 + 5**0.5,
+			"Isosceles Triangle": 1 + 2 * (4 + 0.25) ** 0.5,
+			"Arched Top": 1 + 2 * 1.5 + math.pi / 2,
+		}
+		for shape, perimeter in expected.items():
+			row = self.new_doc(glass_shape=shape, glass_components=json.dumps([line])).insert().items[0]
+			self.assertAlmostEqual(row.glass_perimeter_per_piece, perimeter, places=2, msg=shape)
+			self.assertEqual(row.qty, 10)
+			self.assertAlmostEqual(row.glass_component_rate * row.qty, perimeter * 100 * 5, delta=0.5)
+		for shape, height, perimeter in (("Circle", 1000, math.pi), ("Oval", 1000, math.pi)):
+			row = self.new_doc(glass_shape=shape, glass_height=height).insert().items[0]
+			self.assertAlmostEqual(row.glass_perimeter_per_piece, perimeter, places=2)
+		row = self.new_doc(glass_shape="Half Circle", glass_height=500).insert().items[0]
+		self.assertAlmostEqual(row.glass_perimeter_per_piece, 1 + math.pi / 2, places=2)
+
+	def test_shape_defaults_and_own_formulas(self):
+		shape = self.make(
+			"Glass Shape",
+			shape_name="_Diamond",
+			perimeter_formula="4 * sqrt((height / 2)**2 + (width / 2)**2)",
+			area_formula="height * width / 2",
+		)
+		item = self.make(
+			"Item",
+			item_code="_Glass Diamond",
+			item_group="All Item Groups",
+			stock_uom=SQM,
+			is_stock_item=0,
+			is_glass_item=1,
+			glass_shape=shape,
+		)
+		doc = self.new_doc(item_code=item).insert()
+		row = doc.items[0]
+		self.assertEqual((row.glass_shape, row.glass_area_per_piece), (shape, 1))
+		self.assertAlmostEqual(row.glass_perimeter_per_piece, 2 * 5**0.5, places=2)
+		self.assertEqual(self.new_doc().insert().items[0].glass_shape, "Rectangle")
+
+		# a saved row keeps its size when the master changes, until the row itself is changed
+		master = frappe.get_doc("Glass Shape", shape)
+		master.area_formula = None
+		master.save()
+		doc.save()
+		self.assertEqual(doc.items[0].glass_area_per_piece, 1)
+		doc.items[0].glass_height = 3000
+		doc.save()
+		self.assertEqual(doc.items[0].glass_area_per_piece, 3)
+
+		for bad in ("height +", "0 * height", "depth * 2", "__import__('os')", "height.__class__"):
+			self.assertRaises(
+				frappe.ValidationError, self.make, "Glass Shape", shape_name="_Bad", perimeter_formula=bad
+			)
+			self.assertFalse(frappe.db.exists("Glass Shape", "_Bad"))
 
 	def test_print_formats(self):
 		components = [

@@ -17,14 +17,17 @@ Sales Invoice.
 
 1. **Glass Settings**: activate or deactivate the app, price per **Square Meter** or **Square Foot**, and choose
    the unit for height and width (mm, cm, m, inch, ft).
-   To charge on a rounded size, set **Round Each Side Up To The Next**. With 6 inch, 920 x 2030 mm is charged as
-   3.5 x 7 ft = 24.5 sq ft.
-2. **Glass Component**: the predefined components. *Per Area* components (glass, coating) are charged on
-   the glass area. *Per Perimeter* components (edge polishing, sealant) are charged on 2 x (height + width) of
-   every piece, per meter or foot. *Per Piece* components (holes, handles, cut-outs) are charged on every piece.
-3. **Item**: on the Glass tab, tick **Is Glass Item** and add the default build-up. The Default Unit of Measure
+   To charge on a rounded size, set **Round Each Side Up To The Next**, in mm or inches. With 152.4 mm (6 inches),
+   920 x 2030 mm is charged as 1066.8 x 2133.6 mm = 24.5 sq ft. 0 charges the exact size.
+2. **Glass Shape**: each shape has a formula for its perimeter. Rectangle, Circle, Oval, Half Circle, Right Triangle,
+   Isosceles Triangle and Arched Top are included, and you can add your own from the height and width. The area charged
+   is height x width, the rectangle that the shape is cut from, unless the shape has its own area formula.
+3. **Glass Component**: the predefined components. *Per Area* components (glass, coating) are charged on
+   the glass area. *Per Perimeter* components (edge polishing, sealant) are charged on the perimeter
+   of every piece, per meter or foot. *Per Piece* components (holes, handles, cut-outs) are charged on every piece.
+4. **Item**: on the Glass tab, tick **Is Glass Item**, choose the default shape and add the default build-up. The Default Unit of Measure
    must be Square Meter or Square Foot. The other one is added to the item automatically.
-4. **Item Price**: the base rate of the glass, as for any other item. It can be zero if components make up the
+5. **Item Price**: the base rate of the glass, as for any other item. It can be zero if components make up the
    whole price.
 
 ## Use
@@ -43,7 +46,7 @@ To use one every time, set it as the Default Print Format of the document in Cus
 ## Good to know
 
 - ERPNext never creates or updates an Item Price from a glass row, because that rate includes the components.
-- Changing the pricing unit, size unit or size rounding affects new rows only. Existing rows keep their units.
+- Changing the pricing unit, size unit, size rounding or a shape formula affects new rows only. Existing rows keep their units.
 - Component rates are in company currency and are converted to the currency of the document.
 - Area is rounded per piece, to the qty precision, so part deliveries always add up to the order.
 - Per Piece and Per Perimeter charges are spread over the area, so an amount can differ by a few cents from qty x charge.

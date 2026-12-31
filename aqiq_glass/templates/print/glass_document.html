@@ -86,6 +86,9 @@
 				<td>{{ row.item_code | e }}</td>
 				<td>
 					{{ (row.item_name or row.item_code) | e }}
+					{% if row.is_glass_item and row.glass_shape and row.glass_shape != "Rectangle" %}
+					<div class="gd-muted">{{ _("Shape") }}: {{ _(row.glass_shape) | e }}</div>
+					{% endif %}
 					{% if row.description and (row.description | striptags | trim) not in (row.item_name, row.item_code) %}
 					<div class="gd-muted">{{ row.description }}</div>
 					{% endif %}

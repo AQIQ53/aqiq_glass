@@ -267,6 +267,7 @@
 
 	const row_events = {
 		item_code: schedule,
+		glass_shape: schedule,
 		glass_height: schedule,
 		glass_width: schedule,
 		glass_pcs: schedule,

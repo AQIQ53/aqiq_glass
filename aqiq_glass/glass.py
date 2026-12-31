@@ -4,7 +4,7 @@ All the arithmetic lives here. The form calls `calculate` for a live result, and
 code again, so imports, the API and the desk all give the same quantity and price.
 
 	area per piece = height x width, in the row's area unit, each side first rounded up if the settings say so
-	perimeter      = 2 x (height + width)
+	perimeter      = from the formula of the glass shape, 2 x (height + width) for a rectangle
 	qty            = area per piece x PCs
 	price          = base glass rate + components, per area unit
 """
@@ -18,13 +18,12 @@ from frappe import _
 from frappe.utils import cint, cstr, flt
 
 from aqiq_glass.item_price import protect_glass_prices
+from aqiq_glass.shapes import RECTANGLE, evaluate, get_area, get_perimeter
 
 SQM = "Square Meter"
 SQFT = "Square Foot"
 AREA_IN_SQM = {SQM: 1.0, SQFT: 0.09290304}
 LENGTH_IN_M = {"mm": 0.001, "cm": 0.01, "m": 1.0, "inch": 0.0254, "ft": 0.3048}
-# Glass is often charged on a size rounded up to the next step
-SIZE_STEP_IN_M = {"3 inch": 0.0762, "6 inch": 0.1524, "12 inch": 0.3048, "50 mm": 0.05, "100 mm": 0.1}
 PER_AREA = "Per Area"
 PER_PIECE = "Per Piece"
 PER_PERIMETER = "Per Perimeter"
@@ -45,7 +44,9 @@ GLASS_FIELDS = (
 	"glass_width",
 	"glass_pcs",
 	"glass_dimension_unit",
+	"glass_shape",
 	"glass_size_rounding",
+	"glass_size_key",
 	"glass_charged_size",
 	"glass_area_per_piece",
 	"glass_perimeter_per_piece",
@@ -169,7 +170,9 @@ def validate_item(doc, method=None):
 
 def calculate_row(doc, row):
 	"""Set the glass values, qty and price list rate of one row. Returns False for other items."""
-	item = frappe.get_cached_value("Item", row.item_code, ["is_glass_item", "stock_uom"], as_dict=True)
+	item = frappe.get_cached_value(
+		"Item", row.item_code, ["is_glass_item", "stock_uom", "glass_shape"], as_dict=True
+	)
 	if not item or not item.is_glass_item:
 		if row.get("is_glass_item"):
 			row.update(dict.fromkeys(GLASS_FIELDS))
@@ -183,7 +186,8 @@ def calculate_row(doc, row):
 	row.glass_item_code = row.item_code
 	row.glass_dimension_unit = row.get("glass_dimension_unit") or settings.dimension_unit
 	if first_time and not row.get("glass_size_rounding"):
-		row.glass_size_rounding = settings.size_rounding
+		row.glass_size_rounding = get_size_rounding(settings)
+	set_shape(row, item, first_time, item_changed)
 	if item_changed:
 		row.glass_components = None
 		row.glass_base_rate = 0
@@ -228,19 +232,48 @@ def set_area_unit(row, item, settings, use_default):
 def set_quantity(doc, row):
 	unit = LENGTH_IN_M[row.glass_dimension_unit]
 	height, width = flt(row.get("glass_height")) * unit, flt(row.get("glass_width")) * unit
-	step = SIZE_STEP_IN_M.get(row.get("glass_size_rounding"))
-	charged_height, charged_width = round_up(height, step), round_up(width, step)
-	row.glass_charged_size = describe_charged_size(row, charged_height, charged_width) if step else None
-	area = charged_height * charged_width / AREA_IN_SQM[row.uom]
-	perimeter = 2 * (height + width) / PERIMETER_IN_M[PERIMETER_UNIT[row.uom]]
-	row.glass_perimeter_per_piece = flt(perimeter, get_precision(doc, row, "glass_perimeter_per_piece"))
-	# Rounded per piece, so that part deliveries always add up to the ordered qty
-	row.glass_area_per_piece = flt(area, get_precision(doc, row, "qty"))
+	key = make_key(row.glass_shape, height, width, row.get("glass_size_rounding"), row.uom)
+	# A formula that is changed in the master does not change the rows that were priced with the old one
+	if key != row.get("glass_size_key"):
+		measure_piece(doc, row, height, width)
+		row.glass_size_key = key
 
 	pieces = cint(row.get("glass_pcs"))
 	row.glass_pcs = -abs(pieces) if doc.get("is_return") else abs(pieces)
 	if row.glass_area_per_piece and row.glass_pcs:
 		row.qty = flt(row.glass_area_per_piece * row.glass_pcs, get_precision(doc, row, "qty"))
+
+
+def measure_piece(doc, row, height, width):
+	step = get_step_in_m(row.get("glass_size_rounding"))
+	charged_height, charged_width = round_up(height, step), round_up(width, step)
+	row.glass_charged_size = describe_charged_size(row, charged_height, charged_width) if step else None
+	area = 0
+	perimeter = 0
+	if height and width:
+		area = get_area(row.glass_shape, charged_height, charged_width) / AREA_IN_SQM[row.uom]
+		perimeter = get_perimeter(row.glass_shape, height, width) / PERIMETER_IN_M[PERIMETER_UNIT[row.uom]]
+	row.glass_perimeter_per_piece = flt(perimeter, get_precision(doc, row, "glass_perimeter_per_piece"))
+	# Rounded per piece, so that part deliveries always add up to the ordered qty
+	row.glass_area_per_piece = flt(area, get_precision(doc, row, "qty"))
+
+
+def set_shape(row, item, first_time, item_changed):
+	if item_changed or (first_time and not row.get("glass_shape")):
+		row.glass_shape = item.glass_shape
+	if not row.get("glass_shape") and frappe.db.exists("Glass Shape", RECTANGLE, cache=True):
+		row.glass_shape = RECTANGLE
+
+
+def get_size_rounding(settings):
+	step = flt(settings.rounding_step)
+	return f"{step:.10g} {settings.rounding_unit or 'mm'}" if step > 0 else None
+
+
+def get_step_in_m(rounding):
+	"""The row keeps its rounding as text, such as 152.4 mm."""
+	step, _separator, unit = cstr(rounding).partition(" ")
+	return flt(step) * LENGTH_IN_M.get(unit, 0)
 
 
 def round_up(length, step):
@@ -491,6 +524,20 @@ def calculate(doc: str | dict, row: str | dict):
 	frappe.has_permission("Item", "read", doc=row.item_code, throw=True)
 	calculate_row(doc, row)
 	return {field: row.get(field) for field in CALCULATED_FIELDS}
+
+
+@frappe.whitelist()
+def get_shape_example(perimeter_formula: str, height: float, width: float, area_formula: str | None = None):
+	"""Result of the formulas in an unsaved Glass Shape, for a size in mm."""
+	frappe.has_permission("Glass Shape", "write", throw=True)
+	height, width = flt(height) / 1000, flt(width) / 1000
+	perimeter = evaluate(perimeter_formula, height, width)
+	area = evaluate(area_formula, height, width) if area_formula else height * width
+	return {
+		"perimeter_mm": flt(perimeter * 1000, 1),
+		"perimeter_m": flt(perimeter, 3),
+		"area_sqm": flt(area, 3),
+	}
 
 
 @frappe.whitelist()

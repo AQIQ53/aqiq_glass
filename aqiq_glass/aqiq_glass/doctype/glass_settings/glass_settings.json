@@ -9,7 +9,10 @@
   "pricing_unit",
   "column_break_1",
   "dimension_unit",
-  "size_rounding",
+  "rounding_section",
+  "rounding_step",
+  "column_break_2",
+  "rounding_unit",
   "printing_section",
   "hide_component_prices"
  ],
@@ -50,12 +53,29 @@
    "reqd": 1
   },
   {
-   "default": "Exact Size",
-   "description": "The area is charged on the rounded size. With 6 inch, 920 x 2030 mm is charged as 3.5 x 7 ft = 24.5 sq ft. The perimeter always uses the exact size. Used for new sales rows.",
-   "fieldname": "size_rounding",
-   "fieldtype": "Select",
+   "depends_on": "enabled",
+   "fieldname": "rounding_section",
+   "fieldtype": "Section Break",
+   "label": "Charged Size"
+  },
+  {
+   "default": "0",
+   "description": "0 charges the exact size. With 100 mm, 920 x 2030 mm is charged as 1000 x 2100 mm. 6 inches is 152.4 mm. The perimeter always uses the exact size. Used for new sales rows.",
+   "fieldname": "rounding_step",
+   "fieldtype": "Float",
    "label": "Round Each Side Up To The Next",
-   "options": "Exact Size\n3 inch\n6 inch\n12 inch\n50 mm\n100 mm"
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "mm",
+   "fieldname": "rounding_unit",
+   "fieldtype": "Select",
+   "label": "Rounding Unit",
+   "options": "mm\ninch"
   },
   {
    "depends_on": "enabled",
@@ -74,7 +94,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-31 14:30:00.000000",
+ "modified": "2026-12-31 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Aqiq Glass",
  "name": "Glass Settings",
