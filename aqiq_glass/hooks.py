@@ -17,8 +17,8 @@ extend_bootinfo = "aqiq_glass.setup.extend_bootinfo"
 
 jinja = {
 	"methods": [
-		"aqiq_glass.printing.get_glass_print_details",
-		"aqiq_glass.printing.get_short_unit",
+		"aqiq_glass.printing.get_glass_print_lines",
+		"aqiq_glass.printing.format_glass_number",
 	]
 }
 

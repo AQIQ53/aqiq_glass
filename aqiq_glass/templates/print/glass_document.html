@@ -1,14 +1,8 @@
 {#- Shared by the glass print formats of Quotation, Sales Order, Delivery Note and Sales Invoice -#}
-{%- set glass = {} -%}
-{%- set units = [] -%}
-{%- for row in doc.items -%}
-	{%- set details = get_glass_print_details(row) -%}
-	{%- if details -%}
-		{%- set _x = glass.update({row.name: details}) -%}
-		{%- if details.unit not in units %}{% set _x = units.append(details.unit) %}{% endif -%}
-	{%- endif -%}
-{%- endfor -%}
+{%- set glass_rows = doc.items | selectattr("is_glass_item") | list -%}
+{%- set units = glass_rows | map(attribute="glass_dimension_unit") | unique | list -%}
 {%- set size_unit = " (" ~ units[0] ~ ")" if units | length == 1 else "" -%}
+{%- set has_notes = doc.items | selectattr("additional_notes") | list | length > 0 -%}
 {%- set show_prices = not doc.get("print_without_amount") -%}
 
 <style>
@@ -20,16 +14,18 @@
 	.gd .gd-top > tbody > tr > td { vertical-align: top; padding: 0; }
 	.gd .gd-party { font-size: 14px; font-weight: 600; }
 	.gd .gd-facts td { padding: 7px 0; border-bottom: 1px solid #e5e7eb; }
-	.gd .gd-items { border: 1px solid #d1d5db; }
-	.gd .gd-items th, .gd .gd-items td { border: 1px solid #e0e2e6; padding: 7px 8px; vertical-align: top; }
+	.gd .gd-items { border: 1px solid #374151; }
+	.gd .gd-items th, .gd .gd-items td { border: 1px solid #374151; padding: 7px 6px; vertical-align: top; }
 	.gd .gd-items th { background: #f3f3f3; font-size: 11px; font-weight: 600; text-align: left; vertical-align: bottom; }
 	.gd .gd-items thead { display: table-header-group; }
 	.gd .gd-items tr { page-break-inside: avoid; }
 	.gd .gd-items .r { text-align: right; white-space: nowrap; }
 	.gd .gd-items .c { text-align: center; }
 	.gd .gd-items th.r { white-space: normal; }
-	.gd .gd-name { font-weight: 600; }
-	.gd .gd-component { padding-left: 12px; margin-top: 3px; line-height: 1.35; }
+	.gd .gd-items tr.gd-line td { border-top: none; border-bottom: none; border-left: none; border-right: none; background: #f8f8f8; padding: 4px 6px; }
+	.gd .gd-items tr.gd-line td:first-child { border-left: 1px solid #374151; }
+	.gd .gd-items tr.gd-line td:last-child { border-right: 1px solid #374151; }
+	.gd .gd-items tr.gd-first { page-break-after: avoid; }
 	.gd .gd-end { page-break-inside: avoid; margin-top: 10px; }
 	.gd .gd-end > tbody > tr > td { vertical-align: top; padding: 0; }
 	.gd .gd-totals td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
@@ -58,6 +54,7 @@
 				{% for field, label in (("transaction_date", "Date"), ("posting_date", "Date"), ("valid_till", "Valid Till"), ("delivery_date", "Delivery Date"), ("due_date", "Due Date"), ("po_no", "Customer PO")) %}
 				{% if doc.get(field) %}<tr><td class="gd-muted">{{ _(label) }}</td><td class="text-right">{{ doc.get_formatted(field) }}</td></tr>{% endif %}
 				{% endfor %}
+				{% if show_prices %}<tr><td class="gd-muted">{{ _("Currency") }}</td><td class="text-right">{{ doc.currency }}</td></tr>{% endif %}
 			</tbody></table>
 		</td>
 	</tr></tbody></table>
@@ -65,43 +62,60 @@
 	<table class="gd-items">
 		<thead><tr>
 			<th class="c" style="width: 5%;">{{ _("No") }}</th>
-			<th>{{ _("Item") }}</th>
-			{% if glass %}
-			<th class="r" style="width: 9%;">{{ _("Height") }}{{ size_unit }}</th>
-			<th class="r" style="width: 9%;">{{ _("Width") }}{{ size_unit }}</th>
-			<th class="r" style="width: 6%;">{{ _("PCs") }}</th>
+			<th style="width: 14%;">{{ _("Item Code") }}</th>
+			<th>{{ _("Item Description") }}</th>
+			{% if glass_rows %}
+			<th class="r" style="width: 8%;">{{ _("Width") }}{{ size_unit }}</th>
+			<th class="r" style="width: 8%;">{{ _("Height") }}{{ size_unit }}</th>
 			{% endif %}
-			<th class="r" style="width: 11%;">{{ _("Quantity") }}</th>
+			<th style="width: 8%;">{{ _("UOM") }}</th>
+			{% if glass_rows %}<th class="r" style="width: 7%;">{{ _("Pcs") }}</th>{% endif %}
+			<th class="r" style="width: 8%;">{{ _("Qty") }}</th>
 			{% if show_prices %}
-			<th class="r" style="width: 14%;">{{ _("Rate") }}</th>
-			<th class="r" style="width: 16%;">{{ _("Amount") }}</th>
+			<th class="r" style="width: 11%;">{{ _("Unit Price") }}</th>
+			<th class="r" style="width: 13%;">{{ _("Amount") }}</th>
 			{% endif %}
+			{% if has_notes %}<th style="width: 11%;">{{ _("Additional Notes") }}</th>{% endif %}
 		</tr></thead>
 		<tbody>
 			{% for row in doc.items %}
-			{% set details = glass.get(row.name) %}
-			<tr>
+			{% set suffix = " " ~ (row.glass_dimension_unit or "") if row.is_glass_item and not size_unit else "" %}
+			{% set lines = get_glass_print_lines(doc, row) %}
+			<tr{% if lines %} class="gd-first"{% endif %}>
 				<td class="c">{{ row.idx }}</td>
+				<td>{{ row.item_code | e }}</td>
 				<td>
-					<div class="gd-name">{{ (row.item_name or row.item_code) | e }}</div>
-					{% if details %}
-					{% for component in details.components %}<div class="gd-component">{{ component | e }}</div>{% endfor %}
-					{% elif row.description and (row.description | striptags | trim) not in (row.item_name, row.item_code) %}
+					{{ (row.item_name or row.item_code) | e }}
+					{% if row.description and (row.description | striptags | trim) not in (row.item_name, row.item_code) %}
 					<div class="gd-muted">{{ row.description }}</div>
 					{% endif %}
 				</td>
-				{% if glass %}
-				{% set suffix = " " ~ details.unit if details and not size_unit else "" %}
-				<td class="r">{% if details %}{{ details.height }}{{ suffix }}{% endif %}</td>
-				<td class="r">{% if details %}{{ details.width }}{{ suffix }}{% endif %}</td>
-				<td class="r">{% if details %}{{ details.pcs }}{% endif %}</td>
+				{% if glass_rows %}
+				<td class="r">{% if row.is_glass_item %}{{ format_glass_number(row.glass_width) }}{{ suffix }}{% endif %}</td>
+				<td class="r">{% if row.is_glass_item %}{{ format_glass_number(row.glass_height) }}{{ suffix }}{% endif %}</td>
 				{% endif %}
-				<td class="r">{{ row.get_formatted("qty", doc) }} {{ get_short_unit(row.uom) }}</td>
+				<td>{{ _(row.uom) }}</td>
+				{% if glass_rows %}<td class="r">{% if row.is_glass_item %}{{ row.glass_pcs }}{% endif %}</td>{% endif %}
+				<td class="r">{{ format_glass_number(row.qty) }}</td>
 				{% if show_prices %}
-				<td class="r">{{ row.get_formatted("rate", doc) }}</td>
-				<td class="r">{{ row.get_formatted("amount", doc) }}</td>
+				<td class="r">{{ frappe.utils.fmt_money(row.rate, 2) }}</td>
+				<td class="r">{{ frappe.utils.fmt_money(row.amount, 2) }}</td>
 				{% endif %}
+				{% if has_notes %}<td>{{ row.additional_notes or "" }}</td>{% endif %}
 			</tr>
+			{% for line in lines %}
+			<tr class="gd-line">
+				<td></td><td></td>
+				<td colspan="4">* {{ line.description | e }}</td>
+				<td class="r">{{ format_glass_number(line.qty) }}</td>
+				<td class="r">{% if not line.hide_price %}{{ frappe.utils.fmt_money(line.rate, 2) }}{% endif %}</td>
+				{% if show_prices %}
+				<td class="r">{% if not line.hide_price %}{{ frappe.utils.fmt_money(line.amount, 2) }}{% endif %}</td>
+				<td></td>
+				{% endif %}
+				{% if has_notes %}<td></td>{% endif %}
+			</tr>
+			{% endfor %}
 			{% endfor %}
 		</tbody>
 	</table>

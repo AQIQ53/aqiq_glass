@@ -8,7 +8,10 @@
   "pricing_section",
   "pricing_unit",
   "column_break_1",
-  "dimension_unit"
+  "dimension_unit",
+  "size_rounding",
+  "printing_section",
+  "hide_component_prices"
  ],
  "fields": [
   {
@@ -45,12 +48,33 @@
    "label": "Height and Width Entered In",
    "options": "mm\ncm\nm\ninch\nft",
    "reqd": 1
+  },
+  {
+   "default": "Exact Size",
+   "description": "The area is charged on the rounded size. With 6 inch, 920 x 2030 mm is charged as 3.5 x 7 ft = 24.5 sq ft. The perimeter always uses the exact size. Used for new sales rows.",
+   "fieldname": "size_rounding",
+   "fieldtype": "Select",
+   "label": "Round Each Side Up To The Next",
+   "options": "Exact Size\n3 inch\n6 inch\n12 inch\n50 mm\n100 mm"
+  },
+  {
+   "depends_on": "enabled",
+   "fieldname": "printing_section",
+   "fieldtype": "Section Break",
+   "label": "Printing"
+  },
+  {
+   "default": "0",
+   "description": "The components are still listed, without their rate and amount.",
+   "fieldname": "hide_component_prices",
+   "fieldtype": "Check",
+   "label": "Hide Component Prices on Printed Documents"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-31 08:00:00.000000",
+ "modified": "2026-12-31 14:30:00.000000",
  "modified_by": "Administrator",
  "module": "Aqiq Glass",
  "name": "Glass Settings",

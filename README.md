@@ -17,6 +17,8 @@ Sales Invoice.
 
 1. **Glass Settings**: activate or deactivate the app, price per **Square Meter** or **Square Foot**, and choose
    the unit for height and width (mm, cm, m, inch, ft).
+   To charge on a rounded size, set **Round Each Side Up To The Next**. With 6 inch, 920 x 2030 mm is charged as
+   3.5 x 7 ft = 24.5 sq ft.
 2. **Glass Component**: the predefined components. *Per Area* components (glass, coating) are charged on
    the glass area. *Per Perimeter* components (edge polishing, sealant) are charged on 2 x (height + width) of
    every piece, per meter or foot. *Per Piece* components (holes, handles, cut-outs) are charged on every piece.
@@ -33,13 +35,15 @@ Components** to add, change or remove components for that row only.
 ## Print
 
 Choose **Glass Quotation**, **Glass Sales Order**, **Glass Delivery Note** or **Glass Sales Invoice** when printing.
-They show the height, width and PCs of each item, with each component on its own line beneath it. Component prices
-are not printed. To use one every time, set it as the Default Print Format of the document in Customize Form.
+They show the size, PCs, quantity and unit price of each item, with the glass and each component on its own line
+beneath it. Those lines show the quantity, rate and amount for all the PCs. Tick **Hide Component Prices on Printed
+Documents** in Glass Settings to print only the names and quantities.
+To use one every time, set it as the Default Print Format of the document in Customize Form.
 
 ## Good to know
 
 - ERPNext never creates or updates an Item Price from a glass row, because that rate includes the components.
-- Changing the pricing or size unit affects new rows only. Existing rows keep their units.
+- Changing the pricing unit, size unit or size rounding affects new rows only. Existing rows keep their units.
 - Component rates are in company currency and are converted to the currency of the document.
 - Area is rounded per piece, to the qty precision, so part deliveries always add up to the order.
 - Per Piece and Per Perimeter charges are spread over the area, so an amount can differ by a few cents from qty x charge.

@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, today
 
 from aqiq_glass.glass import SQFT, SQM, calculate, get_component
+from aqiq_glass.printing import get_glass_print_lines
 
 
 class TestGlass(IntegrationTestCase):
@@ -39,9 +40,18 @@ class TestGlass(IntegrationTestCase):
 	def setUp(self):
 		self.configure()
 
-	def configure(self, enabled=1, pricing_unit=SQM, dimension_unit="mm"):
+	def configure(self, enabled=1, pricing_unit=SQM, dimension_unit="mm", **other):
 		settings = frappe.get_single("Glass Settings")
-		settings.update({"enabled": enabled, "pricing_unit": pricing_unit, "dimension_unit": dimension_unit})
+		settings.update(
+			{
+				"enabled": enabled,
+				"pricing_unit": pricing_unit,
+				"dimension_unit": dimension_unit,
+				"size_rounding": "Exact Size",
+				"hide_component_prices": 0,
+				**other,
+			}
+		)
 		settings.save()
 
 	def new_doc(self, doctype="Quotation", item=None, **row):
@@ -181,19 +191,69 @@ class TestGlass(IntegrationTestCase):
 		doc.insert()
 		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": plain}, "price_list_rate"), 70)
 
+	def test_size_rounded_up_to_six_inches(self):
+		self.configure(pricing_unit=SQFT, size_rounding="6 inch")
+		components = [
+			{"description": "Big Holes", "charge_basis": "Per Piece", "qty": 2, "rate": 100},
+			{"description": "Off Cut", "charge_basis": "Per Piece", "qty": 4, "rate": 300},
+			{
+				"description": "As per template",
+				"charge_basis": "Per Area",
+				"qty": 1,
+				"rate": 40,
+				"unit": SQFT,
+			},
+		]
+		doc = self.new_doc(
+			glass_height=2030,
+			glass_width=920,
+			glass_pcs=1,
+			glass_base_rate=320,
+			glass_components=json.dumps(components),
+		).insert()
+		row = doc.items[0]
+		self.assertEqual((row.qty, row.rate, row.amount), (24.5, 417.14, 10219.93))
+		self.assertEqual(row.glass_charged_size, "7 x 3.5 ft")
+		self.assertAlmostEqual(row.glass_perimeter_per_piece, 2 * 2.95 / 0.3048, places=2)
+		row.glass_height = 1770
+		doc.save()
+		self.assertEqual(doc.items[0].qty, 21)
+
+		# 36 inches is already on a step, and saved rows keep their rounding when the setting changes
+		self.configure(pricing_unit=SQFT, dimension_unit="inch", size_rounding="6 inch")
+		row = self.new_doc(glass_height=36, glass_width=24, glass_pcs=1).insert().items[0]
+		self.assertEqual(row.qty, 6)
+		self.configure(pricing_unit=SQFT)
+		doc.reload()
+		doc.save()
+		self.assertEqual(doc.items[0].qty, 21)
+		self.assertAlmostEqual(self.new_doc(glass_pcs=1).insert().items[0].qty, 21.528, places=3)
+
 	def test_print_formats(self):
 		components = [
 			{"description": "Tempering", "charge_basis": "Per Area", "qty": 1, "rate": 987, "unit": SQM},
-			{"description": "Hole <b>", "charge_basis": "Per Piece", "qty": 4, "rate": 1},
+			{"description": "Hole <b>", "charge_basis": "Per Piece", "qty": 4, "rate": 11},
+			{"description": "Edge", "charge_basis": "Per Perimeter", "qty": 1, "rate": 10, "unit": "Meter"},
 		]
 		for doctype in ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"):
-			doc = self.new_doc(doctype, glass_height=2100, glass_components=json.dumps(components)).insert()
+			doc = self.new_doc(doctype, glass_components=json.dumps(components), discount_percentage=10)
+			doc.insert()
+			row = doc.items[0]
+			lines = get_glass_print_lines(doc, row)
+			self.assertEqual(
+				[(d.description, d.qty, d.amount) for d in lines[1:4]],
+				[("Tempering", 10, 9870), ("Hole <b>", 20, 220), ("Edge", 30, 300)],
+			)
+			self.assertEqual((lines[0].qty, lines[0].rate), (10, 2000))
+			self.assertAlmostEqual(sum(d.amount for d in lines), row.amount, delta=0.1)
 			html = frappe.get_print(doctype, doc.name, print_format=f"Glass {doctype}")
-			self.assertIn('<div class="gd-component">Tempering</div>', html)
-			self.assertIn('<div class="gd-component">4 × Hole &lt;b&gt;</div>', html)
-			self.assertIn("Height (mm)", html)
-			self.assertIn('<td class="r">2,100</td>', html)
-			self.assertNotIn("987", html)
+			self.assertIn("* Hole &lt;b&gt;", html)
+			self.assertIn("987.00", html)
+			self.configure(hide_component_prices=1)
+			html = frappe.get_print(doctype, doc.name, print_format=f"Glass {doctype}")
+			self.assertIn("* Tempering", html)
+			self.assertNotIn("987.00", html)
+			self.configure()
 
 	def test_unit_change_keeps_existing_rows(self):
 		doc = self.new_doc().insert()

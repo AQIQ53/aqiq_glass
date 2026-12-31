@@ -91,6 +91,15 @@ def _sales_item_fields(doctype):
 			"print_hide": 1,
 		},
 		{
+			"fieldname": "glass_charged_size",
+			"label": "Charged Size",
+			"fieldtype": "Data",
+			"read_only": 1,
+			"depends_on": "eval:doc.is_glass_item && doc.glass_charged_size",
+			"print_hide": 1,
+			"description": "Height x width, each rounded up as set in Glass Settings.",
+		},
+		{
 			"fieldname": "glass_area_per_piece",
 			"label": "Area per Piece",
 			"fieldtype": "Float",
@@ -142,6 +151,7 @@ def _sales_item_fields(doctype):
 		},
 		hidden("is_glass_item", "Check"),
 		hidden("glass_components", "Long Text"),
+		hidden("glass_size_rounding", "Data"),
 		hidden("glass_item_code", "Data"),
 		hidden("glass_area_uom", "Data"),
 		hidden("glass_list_rate", "Currency", options="currency"),
